@@ -8,7 +8,7 @@ priv struct VerificationResult {
 ///|
 async fn verify_directory(
   path : String,
-  emit~ : (String) -> Unit,
+  emit~ : async (String) -> Unit,
 ) -> VerificationResult {
   try {
     let result = @process.run(

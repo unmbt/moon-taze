@@ -62,14 +62,6 @@ static moonbit_bytes_t stat_identity(const struct stat *info) {
 }
 #endif
 
-MOONBIT_FFI_EXPORT int32_t moon_taze_process_id(void) {
-#ifdef _WIN32
-  return (int32_t)GetCurrentProcessId();
-#else
-  return (int32_t)getpid();
-#endif
-}
-
 // -1: unsafe target; -2: read-only; -3: vanished snapshot; positive: OS error.
 MOONBIT_FFI_EXPORT int32_t moon_taze_inspect(moonbit_bytes_t path) {
 #ifdef _WIN32
@@ -199,27 +191,5 @@ MOONBIT_FFI_EXPORT int32_t moon_taze_copy_permissions(moonbit_bytes_t source, mo
   if (!err) err = ENOTSUP;
 #endif
   close(src); close(dst); return err;
-#endif
-}
-
-MOONBIT_FFI_EXPORT int32_t moon_taze_replace(moonbit_bytes_t temporary, moonbit_bytes_t destination) {
-#ifdef _WIN32
-  wchar_t *src = wide(temporary); if (!src) return (int32_t)GetLastError();
-  wchar_t *dst = wide(destination); if (!dst) { DWORD err = GetLastError(); free(src); return (int32_t)err; }
-  HANDLE h = CreateFileW(src, DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-    NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
-  DWORD err = GetLastError(); free(src);
-  if (h == INVALID_HANDLE_VALUE) { free(dst); return (int32_t)err; }
-  size_t len = wcslen(dst) * sizeof(wchar_t);
-  FILE_RENAME_INFO *info = calloc(1, sizeof(FILE_RENAME_INFO) + len + sizeof(wchar_t));
-  if (!info) { CloseHandle(h); free(dst); return ERROR_NOT_ENOUGH_MEMORY; }
-  info->Flags = 3; // FILE_RENAME_REPLACE_IF_EXISTS | FILE_RENAME_POSIX_SEMANTICS
-  info->FileNameLength = (DWORD)len;
-  memcpy(info->FileName, dst, len);
-  err = SetFileInformationByHandle(h, FileRenameInfoEx, info, (DWORD)(sizeof(FILE_RENAME_INFO) + len + sizeof(wchar_t))) ? 0 : GetLastError();
-  free(info); free(dst); CloseHandle(h);
-  return (int32_t)err; // No copy/delete or older-system fallback.
-#else
-  return rename((char *)temporary, (char *)destination) == 0 ? 0 : errno;
 #endif
 }

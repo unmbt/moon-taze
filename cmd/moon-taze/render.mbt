@@ -325,7 +325,7 @@ fn target_files_label(
 
 ///|
 /// Render the full 1:1 upstream `taze` terminal preview output.
-fn render_text_report(
+async fn render_text_report(
   manifests : Array[@taze.Manifest],
   plan : @taze.CheckPlan,
   options : CliOptions,
@@ -333,7 +333,7 @@ fn render_text_report(
   extra_diagnostics : Array[@taze.Diagnostic],
   style : Style,
   now~ : Int64 = @async.now(),
-  emit~ : (String) -> Unit,
+  emit~ : async (String) -> Unit,
 ) -> Unit {
   render_changes_report(
     manifests,
@@ -351,7 +351,7 @@ fn render_text_report(
 }
 
 ///|
-fn render_changes_report(
+async fn render_changes_report(
   manifests : Array[@taze.Manifest],
   all_changes : Array[@taze.DependencyChange],
   plan_diagnostics : Array[@taze.Diagnostic],
@@ -362,7 +362,7 @@ fn render_changes_report(
   style : Style,
   now~ : Int64 = @async.now(),
   show_footer_tips~ : Bool = true,
-  emit~ : (String) -> Unit,
+  emit~ : async (String) -> Unit,
 ) -> Unit {
   if options.json_output || options.silent {
     return

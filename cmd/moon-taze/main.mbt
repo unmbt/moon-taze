@@ -1,22 +1,10 @@
 ///|
 #cfg(target="native")
-extern "C" fn terminate_process(code : Int32) = "exit"
-
-///|
-#cfg(target="native")
 extern "C" fn moon_taze_stdin_isatty() -> Bool = "moon_taze_stdin_isatty"
 
 ///|
 #cfg(target="native")
 extern "C" fn moon_taze_stdout_isatty() -> Bool = "moon_taze_stdout_isatty"
-
-///|
-#cfg(target="native")
-extern "C" fn moon_taze_get_console_output_cp() -> UInt32 = "moon_taze_get_console_output_cp"
-
-///|
-#cfg(target="native")
-extern "C" fn moon_taze_set_console_output_cp(cp : UInt32) = "moon_taze_set_console_output_cp"
 
 ///|
 #cfg(target="native")
@@ -31,10 +19,9 @@ fn stdout_terminal_available() -> Bool {
 }
 
 ///|
-#cfg(target="native")
-fn restore_console_output_cp(cp : UInt32) -> Unit {
-  if cp != 0U {
-    moon_taze_set_console_output_cp(cp)
+async fn write_line(text : String) -> Unit noraise {
+  @stdio.stdout.text.write("\{text}\n") catch {
+    _ => ()
   }
 }
 
@@ -208,7 +195,7 @@ fn apply_detail_times_to_cache(
 async fn merge_config(
   options : CliOptions,
   config_root : String,
-  emit~ : (String) -> Unit,
+  emit~ : async (String) -> Unit,
 ) -> Unit {
   let config_path = config_root + "/moon-taze.json"
   if !@fs.exists(config_path) {
@@ -286,7 +273,7 @@ async fn merge_config(
 async fn run_cli(
   args : Array[String],
   fetch~ : async (String) -> @taze.ModuleMetadata raise @taze.RegistryError,
-  emit~ : (String) -> Unit,
+  emit~ : async (String) -> Unit,
   cache~ : Map[String, @taze.ModuleMetadata] = Map([]),
   cache_times~ : Map[String, UInt64] = Map([]),
   cache_path~ : String? = None,
@@ -304,7 +291,7 @@ async fn run_cli(
   color~ : Bool? = None,
   now_ms~ : Int64? = None,
   session~ : @clack_prompts.Session? = None,
-  run_verify~ : (async (String, (String) -> Unit) -> VerificationResult)? = None,
+  run_verify~ : (async (String, async (String) -> Unit) -> VerificationResult)? = None,
 ) -> Int32 {
   run_cli_inner(
     args,
@@ -346,7 +333,7 @@ async fn run_cli(
 async fn run_cli_inner(
   args : Array[String],
   fetch~ : async (String) -> @taze.ModuleMetadata raise @taze.RegistryError,
-  emit~ : (String) -> Unit,
+  emit~ : async (String) -> Unit,
   cache~ : Map[String, @taze.ModuleMetadata],
   cache_times : Map[String, UInt64],
   cache_path : String?,
@@ -358,7 +345,7 @@ async fn run_cli_inner(
   color : Bool?,
   now_ms : Int64?,
   session : @clack_prompts.Session?,
-  run_verify : (async (String, (String) -> Unit) -> VerificationResult)?,
+  run_verify : (async (String, async (String) -> Unit) -> VerificationResult)?,
 ) -> Int32 {
   let options = match parse_cli_args(args) {
     Help(text) => {
@@ -1018,7 +1005,7 @@ async fn run_cli_inner(
     if options.verify &&
       report.status() == Succeeded &&
       report.written_files() > 0 {
-      let verify_emit : (String) -> Unit = if options.json_output {
+      let verify_emit : async (String) -> Unit = if options.json_output {
         _ => ()
       } else {
         emit
@@ -1119,11 +1106,6 @@ async fn run_cli_inner(
 
 ///|
 async fn main {
-  let old_cp = moon_taze_get_console_output_cp()
-  if old_cp != 0U {
-    moon_taze_set_console_output_cp(65001U)
-  }
-  defer restore_console_output_cp(old_cp)
   let cache : Map[String, @taze.ModuleMetadata] = Map([])
   let cache_times : Map[String, UInt64] = Map([])
   let cache_path = persistent_cache_path()
@@ -1131,7 +1113,7 @@ async fn main {
   let code = run_cli(
     @env.args(),
     fetch=name => @taze.query_mooncakes(root="https://mooncakes.io", name),
-    emit=println,
+    emit=text => write_line(text),
     cache~,
     cache_times~,
     cache_path~,
@@ -1143,6 +1125,6 @@ async fn main {
     color=Some(should_use_color(stdout_terminal_available())),
   )
   if code != 0 {
-    terminate_process(code)
+    @env.exit(code)
   }
 }

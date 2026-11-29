@@ -18,14 +18,27 @@ extern "C" fn native_copy_permissions(
 ) -> Int32 = "moon_taze_copy_permissions"
 
 ///|
-#borrow(temporary, destination)
-extern "C" fn native_replace(temporary : Bytes, destination : Bytes) -> Int32 = "moon_taze_replace"
-
-///|
-extern "C" fn native_process_id() -> Int32 = "moon_taze_process_id"
-
-///|
 let write_serial : Ref[Int32] = Ref(0)
+
+///|
+fn bytes_hex(bytes : Bytes) -> String {
+  let digits = "0123456789abcdef"
+  let buf = StringBuilder(capacity=bytes.length() * 2)
+  for byte in bytes {
+    let value = byte.to_int()
+    buf.write_char(digits.get_char(value >> 4).unwrap())
+    buf.write_char(digits.get_char(value & 0xF).unwrap())
+  }
+  buf.to_string()
+}
+
+///|
+fn run_token() -> String {
+  match @env.rand(8) {
+    Some(bytes) => bytes_hex(bytes)
+    None => "0"
+  }
+}
 
 ///|
 fn native_path(path : String) -> Bytes raise {
@@ -62,7 +75,7 @@ fn require_owned(file : OwnedFile) -> Unit raise {
 ///|
 fn native_write_services() -> WriteServices {
   write_serial.val += 1
-  let run_id = "\{native_process_id()}-\{@async.now()}-\{write_serial.val}"
+  let run_id = "\{run_token()}-\{@async.now()}-\{write_serial.val}"
   {
     normalize: path => @fs.realpath(path),
     inspect: path => {
@@ -112,10 +125,10 @@ fn native_write_services() -> WriteServices {
     },
     replace: (file, path) => {
       require_owned(file)
-      check_native_result(
-        native_replace(native_path(file.path), native_path(path)),
-        "atomic replacement of \{path}",
-      )
+      @fs.rename(file.path, path, replace=true) catch {
+        error =>
+          write_error("write_failed", "atomic replacement of \{path}: \{error}")
+      }
     },
     cleanup: file => {
       let current = native_identity(native_path(file.path))

@@ -39,10 +39,9 @@ int main(int argc, char **argv) {
     assert(b[0] == 'F'); free(b);
     assert(moon_taze_inspect((moonbit_bytes_t)source) == 0);
     assert(moon_taze_copy_permissions((moonbit_bytes_t)source, (moonbit_bytes_t)temp) == 0);
-    assert(moon_taze_replace((moonbit_bytes_t)temp, (moonbit_bytes_t)source) == 0);
+    remove_fixture(temp);
     moonbit_bytes_t missing = moon_taze_identity((moonbit_bytes_t)temp);
     assert(missing[0] == 'E'); free(missing);
-    assert(moon_taze_replace((moonbit_bytes_t)temp, (moonbit_bytes_t)source) != 0);
     assert(moon_taze_copy_permissions((moonbit_bytes_t)temp, (moonbit_bytes_t)source) != 0);
     remove_fixture(source);
   }
@@ -50,6 +49,6 @@ int main(int argc, char **argv) {
   moonbit_bytes_t invalid = moon_taze_create((moonbit_bytes_t)"\xff");
   assert(invalid[0] == 'E'); free(invalid);
 #endif
-  puts("native adapter ASan: 200 replacement/error-path cycles passed");
+  puts("native adapter ASan: 200 create/permission/error-path cycles passed");
   return 0;
 }
