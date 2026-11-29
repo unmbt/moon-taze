@@ -288,6 +288,7 @@ async fn run_cli(
     _,
   ) => None,
   interactive_tty~ : Bool? = None,
+  stdout_tty~ : Bool? = None,
   color~ : Bool? = None,
   now_ms~ : Int64? = None,
   session~ : @clack_prompts.Session? = None,
@@ -305,6 +306,7 @@ async fn run_cli(
     fetch_gha,
     fetch_gha_commit_date,
     interactive_tty,
+    stdout_tty,
     color,
     now_ms,
     session,
@@ -342,6 +344,7 @@ async fn run_cli_inner(
   fetch_gha : async (String) -> @taze.ModuleMetadata raise @taze.RegistryError,
   fetch_gha_commit_date : async (String, String) -> Int64? raise @taze.RegistryError,
   interactive_tty : Bool?,
+  stdout_tty : Bool?,
   color : Bool?,
   now_ms : Int64?,
   session : @clack_prompts.Session?,
@@ -545,10 +548,11 @@ async fn run_cli_inner(
     }
   }
   let progress_total = unique_targets.length()
-  let progress_enabled = match interactive_tty {
-    Some(true) => !options.json_output && !options.silent && progress_total > 0
-    _ => false
-  }
+  let progress_tty = stdout_tty.unwrap_or(interactive_tty.unwrap_or(false))
+  let progress_enabled = progress_tty &&
+    !options.json_output &&
+    !options.silent &&
+    progress_total > 0
   let style = Style::new(use_color)
   let progress = progress_bar(progress_total, progress_enabled, color=use_color)
   progress_bar_start(progress)
@@ -1122,6 +1126,7 @@ async fn main {
     fetch_gha=default_gha_fetch_cli,
     fetch_gha_commit_date=default_gha_commit_date_cli,
     interactive_tty=Some(interactive_terminal_available()),
+    stdout_tty=Some(stdout_terminal_available()),
     color=Some(should_use_color(stdout_terminal_available())),
   )
   if code != 0 {

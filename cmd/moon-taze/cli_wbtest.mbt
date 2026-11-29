@@ -53,7 +53,7 @@ test "interactive flag parses cleanly for both -I and --interactive" {
 
 ///|
 async test "progress bar clamps count and renders taze style" {
-  let bar = progress_bar(2, false, color=false)
+  let bar = progress_bar(2, false, color=false, cols=Some(80))
   progress_bar_update(bar, "demo/a")
   progress_bar_update(bar, "demo/b")
   progress_bar_update(bar, "demo/c")
@@ -61,8 +61,29 @@ async test "progress bar clamps count and renders taze style" {
   let rendered = progress_bar_render(bar.val, "demo/c")
   assert_true(rendered.contains("dep "))
   assert_true(rendered.contains("2/2 demo/c"))
+  assert_true(rendered.contains("\u001b[?7l"))
+  assert_true(rendered.contains("\u001b[?7h"))
+  assert_true(visual_length(rendered) < 80)
   progress_bar_stop(bar)
   assert_true(bar.val.stopped)
+}
+
+///|
+async test "progress bar fits narrow terminals without wrapping" {
+  for cols in [64, 50, 32, 16] {
+    let bar = progress_bar(11, false, color=true, cols=Some(cols))
+    progress_bar_update(bar, "mizchi/tui-terminal-buffer@0.1.4")
+    let rendered = progress_bar_render(
+      bar.val,
+      "mizchi/tui-terminal-buffer@0.1.4",
+    )
+    assert_true(visual_length(rendered) <= cols - 1)
+  }
+  let narrow = progress_bar(11, false, color=false, cols=Some(64))
+  progress_bar_update(narrow, "mizchi/tui-terminal-buffer")
+  let rendered = progress_bar_render(narrow.val, "mizchi/tui-terminal-buffer")
+  assert_true(rendered.contains("..."))
+  assert_true(visual_length(rendered) <= 63)
 }
 
 ///|
