@@ -19,6 +19,6 @@ description = "A reliable dependency update tool for MoonBit projects and GitHub
 
 import {
   "unmbt/moon-manifest@0.5.0",
-  "unmbt/cac@0.1.1",
+  "unmbt/cac@0.1.2",
   "unmbt/clack@0.1.2",
 }
